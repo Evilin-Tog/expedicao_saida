@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Demo App Expedição</title>
+    <style>
+        body {
+            background-color: #e9ecef;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+        }
+
+        /* Moldura do Celular */
+        .phone-frame {
+            width: 360px;
+            height: 700px;
+            background-color: #fff;
+            border: 12px solid #333;
+            border-radius: 30px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+            overflow: hidden;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Cabeçalho do App */
+        .app-header {
+            background-color: #003366; /* Azul Corporativo */
+            color: white;
+            padding: 20px;
+            text-align: center;
+        }
+        .app-header h2 { margin: 0; font-size: 18px; }
+        .app-header p { margin: 5px 0 0; font-size: 12px; opacity: 0.8; }
+
+        /* Conteúdo */
+        .content {
+            flex: 1;
+            padding: 10px;
+            overflow-y: auto;
+            background-color: #f4f4f4;
+        }
+
+        /* Cards da Lista */
+        .card {
+            background: white;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 10px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+            cursor: pointer;
+            transition: transform 0.2s;
+            border-left: 5px solid #ff9800; /* Laranja Pendente */
+        }
+        .card:hover { transform: translateY(-2px); }
+        .card-header { display: flex; justify-content: space-between; font-weight: bold; color: #333; }
+        .badge { background: #e3f2fd; color: #0d47a1; padding: 2px 6px; border-radius: 4px; font-size: 10px; }
+        
+        /* Barra de Progresso */
+        .progress-bg { height: 8px; background: #eee; border-radius: 4px; margin-top: 10px; overflow: hidden; }
+        .progress-fill { height: 100%; background: #4caf50; width: 0%; transition: width 0.3s; }
+
+        /* Tela de Detalhe (Scanner) */
+        #screen-scanner { display: none; flex-direction: column; height: 100%; }
+        .scanner-box {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .big-number { font-size: 60px; font-weight: bold; color: #003366; }
+        .btn-scan {
+            background-color: #ff9800;
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            border-radius: 50px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(255, 152, 0, 0.4);
+            margin-top: 20px;
+        }
+        .btn-scan:active { transform: scale(0.98); }
+        .btn-back { background: none; border: none; color: white; cursor: pointer; position: absolute; left: 15px; top: 20px; font-size: 16px;}
+
+        /* Animação de Sucesso */
+        .success-overlay {
+            position: absolute; top:0; left:0; right:0; bottom:0;
+            background: rgba(76, 175, 80, 0.95);
+            color: white;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="phone-frame">
+        
+        <div id="screen-list" style="display: flex; flex-direction: column; height: 100%;">
+            <div class="app-header">
+                <h2>Expedição Pier/Sirius</h2>
+                <p>Selecione a carga para conferência</p>
+            </div>
+            <div class="content" id="lista-cargas">
+                </div>
+        </div>
+
+        <div id="screen-scanner">
+            <div class="app-header">
+                <button class="btn-back" onclick="voltarLista()">← Voltar</button>
+                <h2 id="scanner-title">NF-000</h2>
+            </div>
+            <div class="scanner-box">
+                <p>Status da Leitura</p>
+                <div class="big-number" id="display-contador">0 / 0</div>
+                
+                <div style="height: 200px; width: 200px; border: 2px dashed #ccc; margin: 20px; display: flex; align-items: center; justify-content: center; color: #999;">
+                    [CÂMERA]
+                </div>
+
+                <button class="btn-scan" onclick="biparSimulado()">BIPAR VOLUME</button>
+                <p style="font-size: 12px; color: #888; margin-top: 10px;">Clique para simular a leitura do código de barras</p>
+            </div>
+        </div>
+
+        <div id="success-msg" class="success-overlay">
+            <h1 style="font-size: 50px;">✔</h1>
+            <h2>Expedição Concluída!</h2>
+            <p>Dados enviados para o sistema.</p>
+        </div>
+
+    </div>
+
+    <script>
+        // DADOS MOCKADOS (Simulação do Banco de Dados)
+        let cargas = [
+            { id: 'NF-10492', cliente: 'Magazine Luiza', volumes: 5, lidos: 0, veiculo: 'Sirius' },
+            { id: 'NF-10495', cliente: 'Carrefour CD', volumes: 8, lidos: 0, veiculo: 'Sirius' },
+            { id: 'NF-10501', cliente: 'Lojas Americanas', volumes: 3, lidos: 0, veiculo: 'Pier' },
+        ];
+
+        let cargaAtual = null;
+
+        // Renderiza a lista inicial
+        function renderizarLista() {
+            const container = document.getElementById('lista-cargas');
+            container.innerHTML = '';
+
+            if(cargas.length === 0) {
+                container.innerHTML = '<div style="text-align:center; padding:20px; color:#999;">Nenhuma carga pendente.</div>';
+                return;
+            }
+
+            cargas.forEach((carga, index) => {
+                const percent = (carga.lidos / carga.volumes) * 100;
+                
+                const card = document.createElement('div');
+                card.className = 'card';
+                card.onclick = () => abrirScanner(index);
+                card.innerHTML = `
+                    <div class="card-header">
+                        <span>${carga.id}</span>
+                        <span class="badge">${carga.veiculo}</span>
+                    </div>
+                    <div style="font-size: 14px; color: #666; margin: 5px 0;">${carga.cliente}</div>
+                    <div class="progress-bg">
+                        <div class="progress-fill" style="width: ${percent}%"></div>
+                    </div>
+                    <div style="font-size: 12px; text-align: right; color: #999; margin-top: 4px;">
+                        ${carga.lidos}/${carga.volumes} volumes
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        // Navegação
+        function abrirScanner(index) {
+            cargaAtual = index;
+            document.getElementById('screen-list').style.display = 'none';
+            document.getElementById('screen-scanner').style.display = 'flex';
+            
+            // Atualiza textos
+            document.getElementById('scanner-title').innerText = cargas[index].id;
+            atualizarDisplayContador();
+        }
+
+        function voltarLista() {
+            document.getElementById('screen-scanner').style.display = 'none';
+            document.getElementById('screen-list').style.display = 'flex';
+            renderizarLista();
+        }
+
+        function atualizarDisplayContador() {
+            const c = cargas[cargaAtual];
+            document.getElementById('display-contador').innerText = `${c.lidos} / ${c.volumes}`;
+        }
+
+        // Ação Principal
+        function biparSimulado() {
+            const c = cargas[cargaAtual];
+            
+            if (c.lidos < c.volumes) {
+                c.lidos++;
+                atualizarDisplayContador();
+
+                // Verifica se acabou
+                if (c.lidos === c.volumes) {
+                    finalizarCarga();
+                }
+            }
+        }
+
+        function finalizarCarga() {
+            // Mostra mensagem de sucesso
+            const overlay = document.getElementById('success-msg');
+            overlay.style.display = 'flex';
+
+            setTimeout(() => {
+                // Remove a carga da lista (simula o "Sair da tela")
+                cargas.splice(cargaAtual, 1);
+                
+                // Reseta telas
+                overlay.style.display = 'none';
+                voltarLista();
+            }, 2000); // Espera 2 segundos para voltar
+        }
+
+        // Iniciar
+        renderizarLista();
+    </script>
+</body>
+</html>
